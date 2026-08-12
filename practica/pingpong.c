@@ -1,12 +1,12 @@
 #define _DEFAULT_SOURCE
+#define ERR_PIPE "No se pudo crear pipe!\n"
+#define ERR_FORK "Error al crear proceso hijo!\n"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#define ERR_PIPE "No se pudo crear pipe!\n"
-#define ERR_FORK "Error al crear proceso hijo!\n"
 
 long
 generar_aleatorio(void)
@@ -99,8 +99,7 @@ pingpong(void)
 
 		// Espero que el hijo termine
 		int wstatus;
-		int ret = wait(&wstatus);
-		(void) ret;
+		wait((int*) 0);
 
 		if (WIFEXITED(wstatus)) {
 			long leido;
