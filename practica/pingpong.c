@@ -99,7 +99,7 @@ pingpong(void)
 
 		// Espero que el hijo termine
 		int wstatus;
-		wait((int*) 0);
+		wait((int *) 0);
 
 		if (WIFEXITED(wstatus)) {
 			long leido;
@@ -111,8 +111,6 @@ pingpong(void)
 			       fd2[0]);  // Lee por extremo lectura.
 			(void) bytes_leidos;
 		}
-
-		return;
 	}
 }
 

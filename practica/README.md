@@ -43,3 +43,105 @@ Tips:
 * No se puede utilizar ninguna función similar a sleep(3) para sincronizar a los procesos.
 
 Llamadas al sistema: `fork(2)`, `pipe(2)`, `wait(2)`, `getpid(2)`, `getppid(2)`.
+
+## Explicación de Cada Programa
+
+### `pingpong.c`
+
+Empezando por el `main`, solo hay una llamada a la función `pingpong`, la cual contiene la lógica del algoritmo.
+
+En la función `pingpong`, primero generamos un número aleatorio usando la breve función `generar_aleatorio`. Luego, **inicializamos dos arreglos de enteros**, los cuales harán las veces de *file descriptors* (arreglos que permiten la comunicación entre dos procesos. En el extremo `fd[0]` se lee; en el extremos `fd[1]` se lee). También **inicializamos una variable** que va a contener el `pid` (process ID) del proceso.
+
+Usamos la función `pipe(fd)` para que nuestros ordinarios **arreglos pasen a ser file descriptors**. Si al invocar a `pipe(fd)` esta nos devuelve `-1`, algo salió mal.
+
+Luego de eso, hacemos los primeros tres prints:
+
+1. Imprime un mensaje de saludo, mostrando el PID del proceso actual, el cuál se obtiene llamando a `getpid()`.
+
+2. Imprime los IDs del primer pipe (el primer y segundo elemento).
+
+3. Imprime los IDs del segundo pipe.
+
+Luego, se crea un proceso hijo, que en primera instancia es identico al padre. Si el PID es -1, algo salió mal.
+
+Bloque Proceso Padre (PID $\neq$ 0):
+* Se imprime el PID que devuelve `fork()`, el PID que devuelve `getpid()` y el PID del proceso padre, obtenida con `getppid()`.
+
+* Luego, cerramos los File Descriptors que no usamos: el padre no lee y el hijo no escribe.
+
+* Imprimimos el valor random; usamos la función `write(fd, &contenido, sizeof(contenido))` para escribir en el file descriptor el contenido que queremos; imprimimos un mensaje avisando el envio de información.
+
+* Casteamos a `void` la variable `bytes_escritos` para anular advertencias del compilador.
+
+* Se ejecuta el hijo.
+
+* [Ir a leer qué hace el hijo]
+
+* Una vez terminó el hijo, se lee lo que fue enviado por en el file descriptor hijo -> padre `fd2[0]` y se imprime un mensaje.
+
+* Fin.
+
+Bloque Proceso Padre (PID $=$ 0):
+
+* Imprime el mensaje 'Donde fork me devuelve 0:', seguido de su PID y el de su padre.
+
+* El hijo cierra files descriptors que no usa: el padre no escribe y el hijo no lee (no lee de el file descriptor hijo -> padre, pero sí desde el fd del padre -> hijo).
+
+* Creamos la variable `recibido`, donde se va a almacenar lo enviado por el padre. Esta variable se va a completar usando la función `read(fd, &recibido, sizeof(recibido))`, la cual deja en `recibido` lo que está en el extremo de lectura del file descriptor padre -> hijo `fd1[0]`. Ese valor se imprime.
+
+* Luego, escribe el mismo valor en el file descriptor hijo -> padre `fd2[1]` e imprime un mensaje.
+
+* El hijo termina con `exit(3)`, que significa que termina normalmente.
+
+### `primes`
+
+`main`: el programa, al ser ejecutado por la terminal, debe <u>recibir dos argumentos</u>:
+
+$$ \underbrace{./primes}_{\text{Primer Argumento}} \underbrace{100}_{\text{Segundo Argumento}} $$
+
+Si la **cantidad de argumentos es distinta a 2**, imprimimos mensaje y salimos.
+
+Si no hay problema, se convierte a `int` el parametro. Luego, se crea un arreglo de enteros, el cuál hará las veces de file descriptor. Se llama a la función `pipe(fd)` para crear el file descriptor, validando el caso de error.
+
+Luego, se llama a `fork()` para crear un proceso hijo. En el caso de que el PID devuelto por `fork()` sea `1`, algo salió mal.
+
+<u>Rama ejecutada por padre (`else`):</u>
+
+* Cierra extremo de lectura.
+
+* Escribe en el extremo de escritura del file descriptor `fd[1]` los números del 2 al $n$ inclusive, los cuales iremos filtrando.
+
+* Se cierra extremo de escritura y espera a que se termine de ejecutar el proceso hijo.
+
+<u>Rama ejecutada por hijo ($\texttt{pid = 0}$):</u>
+
+* Se cierra extremo de escritura.
+
+* Se llama a `primes`, pasandole el extremo de lectura del fd.
+
+`filtro`:
+
+* Al ser una función recursiva, es preciso tener un **caso base**. Este caso se va a dar cuando *no queden números en el `fd`*, es decir, cuando `read` devuelve que leyó 0 bytes.
+
+* La variable `n`, va a contener el último número leido. Este, a su vez, va a ser impreso como un primo.
+
+* Creamos un arreglo y lo convertimos en `fd`, haciendo la respectiva validación.
+
+* Creamos proceso hijo:
+  * Caso $\texttt{pid = -1}$: error: imprimimos mensaje informativo y salimos.
+
+  * Caso $\texttt{pid } \neq \texttt{ 0}$ (padre): 
+
+    * Cerramos el extremo de lectura de `fd2`.
+
+    * Iteramos todos los números escritos en el `fd` que le fue pasado por parametro a la función. Solo serán escritos en el `fd2` aquellos que no sean divisibles por `n`.
+
+    * Cerramos extremo de escritura.
+
+    * Esperamos que el hijo termine.
+
+  * Caso $\texttt{pid = 0}$ (hijo):
+  
+    * Cerramos el extremo de escritura de `fd2`.
+
+    * Llamamos recursivamente a `filtro`, pasandole el extremo de lectura del `fd2`.
