@@ -28,12 +28,12 @@ main(int argc, char *argv[])
 		}
 
 		int i = 1;
-		ssize_t nread;
+		ssize_t chars_leidos;
 		size_t size = 0;
 		int cant_leidas = 0;
 
-		while ((nread = getline(&lineas[i], &size, stdin)) != -1) {
-			lineas[i][strlen(lineas[i]) - 1] = 0;
+		while ((chars_leidos = getline(&lineas[i], &size, stdin)) != -1) {
+			lineas[i][strlen(lineas[i]) - 1] = '\0';
 
 			if (i == NARGS) {
 				break;

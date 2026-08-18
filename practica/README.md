@@ -44,6 +44,8 @@ Tips:
 
 Llamadas al sistema: `fork(2)`, `pipe(2)`, `wait(2)`, `getpid(2)`, `getppid(2)`.
 
+___
+
 ## Explicación de Cada Programa
 
 ### `pingpong.c`
@@ -92,6 +94,8 @@ Bloque Proceso Padre (PID $=$ 0):
 * Luego, escribe el mismo valor en el file descriptor hijo -> padre `fd2[1]` e imprime un mensaje.
 
 * El hijo termina con `exit(3)`, que significa que termina normalmente.
+
+___
 
 ### `primes`
 
@@ -145,3 +149,47 @@ Luego, se llama a `fork()` para crear un proceso hijo. En el caso de que el PID 
     * Cerramos el extremo de escritura de `fd2`.
 
     * Llamamos recursivamente a `filtro`, pasandole el extremo de lectura del `fd2`.
+
+___
+
+### xargs
+
+Al inicio se define la constante global `NARGS`, la cual va a indicar la cantidad de elementos que contiene como máximo cada linea a imprimir.
+
+Se valida que se ingresen dos y solo dos argumentos (el /xargs y un *comando*).
+
+Para que `execvp` pueda ser ejecutado, al arreglo `lineas` se le pone como primer elemento el archivo a ejecutar (el *comando*) y como último elemento un `NULL`. El resto de las lineas son contenido a escribir.
+
+Se inicializan todas las líneas (menos la primera) con `NULL`.
+
+Luego, mientras halla caracteres por leer, usamos la función `getline` para guardar en `lineas[i]` la linea leida, añadiendo también el caracter de fin de línea. El ciclo termina cuando la cantidad de caracteres leidos sea 0. Si no se leyó nada, se sale de la función.
+
+Luego, se crea un proceso hijo. Este proceso hijo se encarga que llamar a `execvp` con los parametros pertinentes; el padre espera a que el hijo termine con éxito y se encarga de liberar la memoria alocada; en caso de error (PID = -1), se imprime un mensaje por la salida estandar y termina el programa.
+
+___
+
+### find
+
+Lo primero que se hace en el `main` es abrir el directorio actual, usando la función `opendir`. Si `opendir` es `NULL`, imprimimos un mensaje y salimos.
+
+Luego, se inicia un buffer (el cual va a contener la ruta de un directorio o archivo a imprimir).
+
+Dependiendo del caso, se pueden ejecutar tres cosas:
+
+1. Argumentos recibidos == 2: se buscar la aprición del segundo parametro de `argv`, pero distinguiendo mayusculas.
+
+2. Argumentos recibidos == 3: si el argumento de `argv` en la posición `1` no es `-i`, ocurre un error. En otro caso, se buscan todas las apariciones de `argv[2]` en los subdirectorios de la carpeta actual, obviando mayusculas.
+
+3. Otro caso: error.
+
+Cuando se termina de ejecutar cualquiera de los tres casos, se cierra el directorio actual y se devuelve 0.
+
+`find()`:
+
+Como la función es recursiva, necesita de un caso base. Este es: si el directorio actual es `NULL`, salí.
+
+En otro caso, mientras hallar archivos a leer en el directorio pasado por parametro a `readdir`, se hace uso de la función `snprintf` para escribir en `nueva_ruta` la ruta formateada.
+
+Si se encuentra la subcadena `objetivo` en el nombre del archivo, se imprime la ruta (se hace uso de un `+ 1` para ignorar la / inicial).
+
+Si el archivo es de tipo directorio y no es `.` ni `..`, se abre dicho subdirectorio, realizando las comprobaciones pertinentes para llamar a la función `find` con este subdirectorio.

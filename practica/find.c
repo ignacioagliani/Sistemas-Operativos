@@ -24,22 +24,22 @@ find(char *ruta_acumulada,
 		return;
 	}
 
-	struct dirent *entry;
-	while ((entry = readdir(dir_actual)) != NULL) {
+	struct dirent *archivo;
+	while ((archivo = readdir(dir_actual)) != NULL) {
 		char nueva_ruta[PATH_MAX];
 		int bytes_escritos = snprintf(nueva_ruta,
 		                              PATH_MAX,
 		                              "%s/%s",
 		                              ruta_acumulada,
-		                              entry->d_name);
+		                              archivo->d_name);
 		(void) bytes_escritos;
 
-		if (buscar_subcadena(entry->d_name, objetivo) != NULL) {
+		if (buscar_subcadena(archivo->d_name, objetivo) != NULL) {
 			printf("%s\n", nueva_ruta + 1);
 		}
 
-		if (entry->d_type == DT_DIR && strcmp(entry->d_name, ".") != 0 &&
-		    strcmp(entry->d_name, "..") != 0) {
+		if (archivo->d_type == DT_DIR && strcmp(archivo->d_name, ".") != 0 &&
+		    strcmp(archivo->d_name, "..") != 0) {
 			int fd_padre = dirfd(dir_actual);
 			if (fd_padre < 0) {
 				fprintf(stderr, ERR_FD);
@@ -47,7 +47,7 @@ find(char *ruta_acumulada,
 			}
 
 			int fd_sub_dir = openat(fd_padre,
-			                        entry->d_name,
+			                        archivo->d_name,
 			                        O_RDONLY | O_DIRECTORY);
 			if (fd_sub_dir < 0) {
 				fprintf(stderr, ERR_FD);
