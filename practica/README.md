@@ -44,6 +44,244 @@ Tips:
 
 Llamadas al sistema: `fork(2)`, `pipe(2)`, `wait(2)`, `getpid(2)`, `getppid(2)`.
 
+## Primes
+
+La criba de Eratóstenes (*sieve of Eratosthenes*) es un algoritmo milenario para calcular todos los números primos menores a un determinado número natural, \(n\).
+
+Si bien la visualización del algoritmo suele hacerse “tachando” en una grilla, el concepto de criba (*sieve*: cedazo, tamiz, colador) debe hacernos pensar más en un filtro. En particular, puede pensarse en \(n\) filtros apilados, donde el primero filtra los enteros múltiplos de **2**, el segundo los múltiplos de **3**, el tercero los múltiplos de **5**, y así sucesivamente.
+
+Si modelásemos cada filtro como un proceso, y la transición de un filtro al siguiente mediante tuberías (*pipes*), se puede implementar el algoritmo con el siguiente pseudo-código:
+
+```text
+p := <leer valor de pipe izquierdo>
+
+imprimir p // asumiendo que es primo
+
+mientras <pipe izquierdo no cerrado>:
+    n = <leer siguiente valor de pipe izquierdo>
+    si n % p != 0:
+        escribir <n> en el pipe derecho
+```
+
+> **Nota:** El único proceso que es distinto es el primero, que tiene que simplemente generar la secuencia de números naturales de `2` a `n` (no tiene lado izquierdo).
+
+---
+
+### Requisitos
+
+#### Interfaz
+El programa se debe ejecutar desde la línea de comandos con la siguiente interfaz:
+```bash
+\$ ./primes <n>
+```
+Donde `<n>` será un número natural mayor o igual a 2.
+
+#### Detalles de Implementación
+El código debe crear una estructura de procesos de tal manera que:
+* **Generador inicial:** El primer proceso crea un proceso derecho, con el que se comunica mediante un pipe. Escribe en el pipe la secuencia de números de `2` a `n`, para a continuación cerrar el pipe y esperar la finalización del proceso derecho.
+* **Procesos sucesivos:** Todos los procesos sucesivos aplican el pseudo-código mostrado anteriormente, con la salvedad de que son responsables de crear a su “hermano” derecho y la tubería (*pipe*) que los comunica.
+* **Restricciones estrictas:**
+  * Se debe utilizar **recursividad** para modelar la lógica de filtros. **NO** se aceptarán soluciones iterativas.
+  * No se debe realizar ninguna clase de optimización que simplifique el algoritmo.
+  * Se debe poder ejecutar correctamente el programa con un $N \ge 10000$.
+  * Debe compilar **sin warnings**.
+
+#### Llamadas al sistema permitidas
+* `fork(2)`
+* `pipe(2)`
+* `wait(2)`
+
+---
+
+#### Ejemplo de uso
+
+```bash
+\$ ./primes 35
+primo 2
+primo 3
+primo 5
+primo 7
+primo 11
+primo 13
+primo 17
+primo 19
+primo 23
+primo 29
+primo 31
+```
+
+## Xargs
+
+La utilidad `xargs(1)` permite ejecutar un binario una o más veces pasándole como argumentos los elementos leídos desde la entrada estándar. Los argumentos suelen estar separados por un delimitador como el espacio o el `\n`.
+
+Por ejemplo, si se invoca:
+
+```bash
+\$ seq 10 | xargs -n 4 /bin/echo
+```
+
+El resultado será:
+
+```text
+1 2 3 4
+5 6 7 8
+9 10
+```
+
+El comando `seq(1)` genera una secuencia de números hasta N y `-n 4` le indica a `xargs` que tiene que empaquetar los argumentos leídos de a 4. Finalmente, por cada paquete ejecuta el comando `/bin/echo`. Esto sería equivalente a ejecutar manualmente:
+
+```bash
+\$ /bin/echo 1 2 3 4
+\$ /bin/echo 5 6 7 8
+\$ /bin/echo 9 10
+```
+
+---
+
+### Requisitos
+
+#### Interfaz
+El programa se debe ejecutar desde la línea de comandos con la siguiente interfaz:
+```bash
+\$ ./xargs <comando>
+```
+Donde `<comando>` es un binario que no recibe argumentos extras en su invocación inicial (como por ejemplo `ls` o `echo`).
+
+#### Detalles de Implementación
+El código debe satisfacer estrictamente los siguientes puntos:
+
+* **Lectura línea a línea:** Los argumentos se leen línea a línea, **nunca** separados por espacios (se recomienda usar la función `getline(3)`). Es necesario eliminar el carácter `\n` final para obtener el argumento limpio.
+* **Manejo del Buffer:** Almacenar cuanto mucho `NARGS` argumentos en un buffer. Se debe asumir que el stream de datos de entrada podría ser “infinito”.
+* **Empaquetado:** El tamaño del paquete viene definido por un valor entero positivo disponible en la macro `NARGS` (provista en el esqueleto del proyecto).
+* **Paso de argumentos:** Siempre se pasan exactamente `NARGS` argumentos al comando ejecutado, exceptuando la última ejecución que puede contener menos.
+* **Sincronización:** Se debe esperar siempre a que termine la ejecución del comando hijo actual antes de procesar el siguiente paquete.
+* **Restricciones de diseño:** 
+  * **NO** se deben utilizar pipes ni soluciones recursivas (debe ser iterativo).
+  * Debe correr **sin pérdidas de memoria** (cero *memory leaks* en el reporte de `valgrind(1)`).
+  * Debe compilar **sin warnings**.
+
+#### Llamadas al sistema permitidas
+* `fork(2)`
+* `wait(2)`
+* `execvp(3)`
+
+---
+
+### Ejemplo de uso
+
+Asumiendo que `NARGS` está definido en `4`:
+
+```bash
+\$ seq 10 | ./xargs /bin/echo
+1 2 3 4
+5 6 7 8
+9 10
+```
+
+## find
+
+Se solicita escribir una versión muy simplificada de la utilidad `find(1)`. Esta herramienta acepta múltiples opciones en sistemas GNU/Linux, pero en este laboratorio se implementará únicamente la búsqueda por coincidencia de nombre.
+
+### Sinopsis
+```bash
+\$ ./find [-i] <cadena>
+```
+
+* **Invocación estándar (`./find xyz`):** El programa buscará y mostrará por pantalla todos los archivos del directorio actual (y sus subdirectorios) cuyo nombre contenga o sea igual a `xyz`.
+* **Invocación case-insensitive (`./find -i xyz`):** Realizará la misma búsqueda, pero sin distinguir entre mayúsculas y minúsculas.
+
+---
+
+### Ejemplo de Estructura y Salida
+
+Si en el directorio actual se cuenta con la siguiente estructura:
+
+```text
+.
+├── Makefile
+├── find.c
+├── xargs.c
+├── antiguo
+│   ├── find.c
+│   ├── xargs.c
+│   ├── pingpong.c
+│   ├── basurarghh
+│   │   ├── find0.c
+│   │   ├── find1.c
+│   │   ├── pongg.c
+│   │   └── findddddddd.c
+│   ├── planes.txt
+│   └── pingpong2.c
+├── antinoo.jpg
+└── GNUmakefile
+```
+
+Los resultados de las distintas ejecuciones deben ser los siguientes (no importa el orden de impresión de los archivos dentro de un mismo directorio):
+
+```bash
+\$ ./find akefile
+Makefile
+GNUmakefile
+
+\$ ./find Makefile
+Makefile
+
+\$ ./find -i Makefile
+Makefile
+GNUmakefile
+
+\$ ./find arg
+xargs.c
+antiguo/xargs.c
+antiguo/basurarghh
+
+\$ ./find pong
+antiguo/pingpong.c
+antiguo/basurarghh/pongg.c
+antiguo/pingpong2.c
+
+\$ ./find an
+antiguo
+antiguo/planes.txt
+antinoo.jpg
+
+\$ ./find d.c
+find.c
+antiguo/find.c
+antiguo/basurarghh/findddddddd.c
+```
+
+---
+
+### Requisitos y Detalles Técnicas
+
+* **Recursividad obligatoria:** Se debe utilizar recursividad para descender a los distintos subdirectorios.
+* **Directorios especiales:** Nunca se debe descender a los directorios especiales `.` y `..` para evitar bucles infinitos.
+* **Enlaces simbólicos:** No es necesario preocuparse por ciclos en enlaces simbólicos.
+* **Estructura de directorio:** En el resultado de `readdir(3)`, se puede asumir que el campo `d_type` siempre está presente y es válido.
+* **Abstracción de búsqueda:** La diferencia entre la búsqueda *case-sensitive* y *case-insensitive* (`-i`) se puede resolver limpiamente utilizando un **puntero a función** como abstracción (ver `strstr(3)` y `strcasestr(3)`).
+* **Manejo de descriptores y apertura:**
+  * Llamar a la función `opendir(3)` **una sola vez**, al principio del programa utilizando el argumento `"."`.
+  * Para abrir subdirectorios, usar exclusivamente la función `openat(2)` con el flag `O_DIRECTORY` como precaución. No se permite realizar concatenación de cadenas para la apertura de subdirectorios.
+  * Se permite concatenar cadenas únicamente para formatear y mostrar los paths resultantes por pantalla. No se debe usar memoria dinámica para esto; basta con un único buffer estático de longitud `PATH_MAX` (definido en `<limits.h>`).
+
+#### Funciones de asistencia útiles
+* `dirfd(3)`
+* `fdopendir(3)`
+
+#### Llamadas al sistema permitidas
+* `openat(2)`
+* `readdir(3)`
+
+## cp
+
+La syscall mmap permite mapear una región de los contenidos de un archivo a memoria, y acceder a los mismos directamente como si fuera un array de bytes. Si se utilizan los flags apropiados (MAP_SHARED, ver mmap(2)) los cambios en la memoria correspondiente al archivo se verán reflejados en el mismo.
+
+Si bien el uso de las syscall de entrada y salida básicas es la implementación más común para cp, también es posible utilizar mmap para copiar archivos. La idea es crear un archivo nuevo, y mapear tanto el archivo origen como el destino a regiones de memoria distintas, luego copiar los datos en memoria de una región a la otra (por ejemplo, utilizando memcpy).
+
+Implementar cp1, que debe tener la misma funcionalidad que cp0 pero implementada mediante mmap y memcpy.
+
+Syscalls recomendadas: mmap(2), memcpy(2), open(2)
 ___
 
 ## Explicación de Cada Programa
@@ -107,7 +345,7 @@ Si la **cantidad de argumentos es distinta a 2**, imprimimos mensaje y salimos.
 
 Si no hay problema, se convierte a `int` el parametro. Luego, se crea un arreglo de enteros, el cuál hará las veces de file descriptor. Se llama a la función `pipe(fd)` para crear el file descriptor, validando el caso de error.
 
-Luego, se llama a `fork()` para crear un proceso hijo. En el caso de que el PID devuelto por `fork()` sea `1`, algo salió mal.
+Luego, se llama a `fork()` para crear un proceso hijo. En el caso de que el PID devuelto por `fork()` sea `-1`, algo salió mal.
 
 <u>Rama ejecutada por padre (`else`):</u>
 
@@ -156,21 +394,33 @@ ___
 
 Al inicio se define la constante global `NARGS`, la cual va a indicar la cantidad de elementos que contiene como máximo cada linea a imprimir.
 
-Se valida que se ingresen dos y solo dos argumentos (el /xargs y un *comando*).
+Se valida que se ingresen dos y solo dos argumentos (el /xargs y un *comando*). Luego, se llama a la función `xargs`. Una vez esta termina de ejecutarse, si `xargs` devuelve `true` (salió bien), el `main` devuelve 0. Si algo salió mal, devuelve 1.
 
-Para que `execvp` pueda ser ejecutado, al arreglo `lineas` se le pone como primer elemento el archivo a ejecutar (el *comando*) y como último elemento un `NULL`. El resto de las lineas son contenido a escribir.
+`xargs`:
 
-Se inicializan todas las líneas (menos la primera) con `NULL`.
+Para que `execvp` pueda ser ejecutado, al arreglo `linea` se le pone como primer elemento el archivo a ejecutar (el *comando*) y como último elemento `NULL`. El resto de los espacios están destinados a los caracteres que se va a escribir en esa linea.
 
-Luego, mientras halla caracteres por leer, usamos la función `getline` para guardar en `lineas[i]` la linea leida, añadiendo también el caracter de fin de línea. El ciclo termina cuando la cantidad de caracteres leidos sea 0. Si no se leyó nada, se sale de la función.
+Después se inicia un ciclo, el cual va a terminar cuando no halla más lineas a leer por la entrada estandar. En este, se inicializan todas las líneas (menos la primera) con `NULL`.
 
-Luego, se crea un proceso hijo. Este proceso hijo se encarga que llamar a `execvp` con los parametros pertinentes; el padre espera a que el hijo termine con éxito y se encarga de liberar la memoria alocada; en caso de error (PID = -1), se imprime un mensaje por la salida estandar y termina el programa.
+Mientras `i` (la posición en el arreglo `linea`) sea menor o igual a `NARGS` (la máxima cantidad de lineas permitidas a escribir) y la cantidad de `chars_leidos` sea distinta a `-1` (se devuelve `-1` cuando se terminó de leer). En este ciclo, se remplaza el caracter de salto de linea `\n` por el de fin de linea `\0`. Por ejemplo, nos ponen `6\n`. Accedemos a la posición `i`. Luego accedemos a la ultima posicion `len - 1 = 2 - 1 = 1` y ponemos el caracter `\0`. Aumentamos `i`.
+
+Si `i == 1` (no leyó ninguna linea), libera la memoria usada y sale con `true`.
+
+Si `chars_leidos == -1`, libero la memoria en la posicion suguiente donde quedó la ultima palabra escrita, le asigno `NULL` y cambio el valor de `termino_leer`.
+
+Desupués de esto, se crea un proceso hijo.
+
+El proceso padre espera a que el hijo termine para liberar memoria.
+
+El proceso hijo es remplazado por el proceso que surje de ejecutar el *comando* con los argumentos dados en la variable `linea`.
+
+Si `pid == -1` hubo un error: se imprime un mensaje informativo, se libera memoria y devulve `false`.
 
 ___
 
 ### find
 
-Lo primero que se hace en el `main` es abrir el directorio actual, usando la función `opendir`. Si `opendir` es `NULL`, imprimimos un mensaje y salimos.
+Lo primero que se hace en el `main` es abrir el directorio actual, usando la función `opendir`. Si `opendir` es `NULL`, imprimimos un mensaje y retornamos 1.
 
 Luego, se inicia un buffer (el cual va a contener la ruta de un directorio o archivo a imprimir).
 
@@ -178,18 +428,22 @@ Dependiendo del caso, se pueden ejecutar tres cosas:
 
 1. Argumentos recibidos == 2: se buscar la aprición del segundo parametro de `argv`, pero distinguiendo mayusculas.
 
-2. Argumentos recibidos == 3: si el argumento de `argv` en la posición `1` no es `-i`, ocurre un error. En otro caso, se buscan todas las apariciones de `argv[2]` en los subdirectorios de la carpeta actual, obviando mayusculas.
+2. Argumentos recibidos == 3: si el argumento de `argv` en la posición `1` no es `-i`, ocurre un error: se imprime mensaje por salida de error y devuelve `-1`. En otro caso, se buscan todas las apariciones de `argv[2]` en los subdirectorios de la carpeta actual, obviando mayusculas.
 
-3. Otro caso: error.
+3. Otro caso: error; imprime mensaje por salida de error y devuelve `-1`.
 
-Cuando se termina de ejecutar cualquiera de los tres casos, se cierra el directorio actual y se devuelve 0.
+Cerramos directorio y devolvemos 0.
 
 `find()`:
 
-Como la función es recursiva, necesita de un caso base. Este es: si el directorio actual es `NULL`, salí.
+Si el directorio actual es `NULL`, se imprime un mensaje por la salida de error y sale.
 
 En otro caso, mientras hallar archivos a leer en el directorio pasado por parametro a `readdir`, se hace uso de la función `snprintf` para escribir en `nueva_ruta` la ruta formateada.
 
-Si se encuentra la subcadena `objetivo` en el nombre del archivo, se imprime la ruta (se hace uso de un `+ 1` para ignorar la / inicial).
+Si se encuentra la subcadena `objetivo` en el nombre del archivo, se imprime la ruta (se hace uso de un `+ 1` para ignorar la / inicial) y se usa el puntero a la función pasada por parametro para comparar.
 
-Si el archivo es de tipo directorio y no es `.` ni `..`, se abre dicho subdirectorio, realizando las comprobaciones pertinentes para llamar a la función `find` con este subdirectorio.
+Si el archivo es de tipo directorio y no es `.` ni `..` (para evitar recursividad infinita), se obtiene el `fd` del directorio padre (validando si falla). Esto lo hacemos para usar la función `openat`, el cual devuelve el file descriptor del subdirectorio (si sale bien). En caso de error, imprimimos un mensaje por la salida de error y salimos.
+
+Obtenemos un puntero al subdirectorio usando la función `fdopendir` y el fd del subdirectorio y realizamos la llamada recursiva a `find`.
+
+Por último, cerramos el subdirectorio si el puntero no es `NULL`.

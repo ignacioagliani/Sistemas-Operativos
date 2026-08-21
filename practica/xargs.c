@@ -10,6 +10,59 @@
 #include <stdbool.h>
 #include <string.h>
 
+void liberar_memoria(char *linea[]) {
+	for (int i = 1; i < NARGS + 1; i++) {
+		free(linea[i]);
+	}
+}
+
+bool xargs(char *argv[]) {
+	char *linea[NARGS + 2];
+	linea[0] = argv[1];
+	bool termino_leer = false;
+
+	while (!termino_leer) {
+		for (int i = 1; i < NARGS + 2; i++) {
+			linea[i] = NULL;
+		}
+
+		int i = 1;
+		ssize_t chars_leidos;
+		size_t size = 0;
+
+		while ((i <= NARGS) && (chars_leidos = getline(&linea[i], &size, stdin)) != -1) {
+			linea[i][strlen(linea[i]) - 1] = '\0';
+			i++;
+		}
+
+		if (i == 1) {
+			liberar_memoria(linea);
+			return true;
+		}
+
+		if (chars_leidos == -1) {
+			free(linea[i]);
+			linea[i] = NULL;
+			termino_leer = true;
+		}
+
+		pid_t pid = fork();
+
+		if (pid < 0) {
+			fprintf(stderr, ERR_FORK);
+			liberar_memoria(linea);
+			return false;
+		} else if (pid == 0) {
+			execvp(argv[1], linea);
+			exit(3);
+		} else {
+			wait((int *) 0);
+			liberar_memoria(linea);
+		}
+	}
+	return true;
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -17,51 +70,6 @@ main(int argc, char *argv[])
 		fprintf(stderr, ERR_CNT_ARGUMENTOS);
 		return 1;
 	}
-
-	while (true) {
-		char *lineas[NARGS + 2];
-		lineas[0] = argv[1];
-		lineas[NARGS + 1] = NULL;
-
-		for (int i = 1; i <= NARGS; i++) {
-			lineas[i] = NULL;
-		}
-
-		int i = 1;
-		ssize_t chars_leidos;
-		size_t size = 0;
-		int cant_leidas = 0;
-
-		while ((chars_leidos = getline(&lineas[i], &size, stdin)) != -1) {
-			lineas[i][strlen(lineas[i]) - 1] = '\0';
-
-			if (i == NARGS) {
-				break;
-			}
-			i++;
-			cant_leidas++;
-		}
-
-		if (cant_leidas == 0) {
-			return 0;
-		}
-
-		pid_t pid = fork();
-
-		if (pid < 0) {
-			fprintf(stderr, ERR_FORK);
-			return 1;
-		} else if (pid == 0) {
-			execvp(argv[1], lineas);
-			exit(3);
-		} else {
-			wait((int *) 0);
-
-			for (int i = 1; i <= NARGS; i++) {
-				free(lineas[i]);
-			}
-		}
-	}
-
-	return 0;
+	
+	return (xargs(argv)) ? 0: 1;
 }

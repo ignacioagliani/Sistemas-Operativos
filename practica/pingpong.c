@@ -99,7 +99,7 @@ pingpong(void)
 
 		// Espero que el hijo termine
 		int wstatus;
-		wait((int *) 0);
+		wait(&wstatus);
 
 		if (WIFEXITED(wstatus)) {
 			long leido;
