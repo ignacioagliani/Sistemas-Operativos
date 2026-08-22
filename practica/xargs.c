@@ -54,7 +54,7 @@ bool xargs(char *argv[]) {
 			return false;
 		} else if (pid == 0) {
 			execvp(argv[1], linea);
-			exit(3);
+			exit(0);
 		} else {
 			wait((int *) 0);
 			liberar_memoria(linea);

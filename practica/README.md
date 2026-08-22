@@ -282,6 +282,31 @@ Si bien el uso de las syscall de entrada y salida básicas es la implementación
 Implementar cp1, que debe tener la misma funcionalidad que cp0 pero implementada mediante mmap y memcpy.
 
 Syscalls recomendadas: mmap(2), memcpy(2), open(2)
+
+### Consigna `cp0`
+
+cp (*copy*) es el comando de Unix que permite copiar archivos. La sintaxis toma como parámetros dos archivos regulares, y copia los contenidos del primero al segundo. Si el segundo archivo no existe, es creado; y si ya existía, sus contenidos se sobreescriben.
+
+El uso de *cp* sin flags adicionales sólo permite copiar archivos regulares, aunque puede especificarse el flag `-r` para copiar directorios de manera recursiva. La implementación de *cp0* sólo tendrá en cuenta el caso de copiar archivos regulares.
+
+Ejemplo:
+
+```bash
+$ cat archivo1
+Sistemas Operativos, 1er cuatrimestre 2018
+$ ls
+archivo1 cp0
+$ ./cp0 archivo1 archivo2
+$ ls
+archivo1 archivo2 cp0
+$ cat archivo2
+Sistemas Operativos, 1er cuatrimestre 2018
+```
+
+**Se pide:** Implementar cp0 que copia los contenidos de un archivo a otro. Utilizar para esta implementación las syscalls básicas de entrada y salida, esto es: open(2), read(2), write(2) y close(2).
+
+**Pre-condición:** el archivo de origen existe y es regular. El archivo destino no existe.
+
 ___
 
 ## Explicación de Cada Programa
@@ -447,3 +472,18 @@ Si el archivo es de tipo directorio y no es `.` ni `..` (para evitar recursivida
 Obtenemos un puntero al subdirectorio usando la función `fdopendir` y el fd del subdirectorio y realizamos la llamada recursiva a `find`.
 
 Por último, cerramos el subdirectorio si el puntero no es `NULL`.
+
+___
+
+## `cp.c`
+
+Antes de codear:
+
+* ¿Qué hace `mmap`? Es una syscall usada para *mapear* archivos en el espacio de memoria virtual del proceso.
+
+* ¿Qué es *mapear*? Es asignar un archivo determinado a una región específica de la mamoria virtual del programa.
+
+* ¿Cómo puedo usar esta información mapeada para lograr lo que pide el enunciado? A diferencia de las syscall `read` que lee el contenido del archivo, usando `mmap` le decís al programa: *che loco, el archivo arranca en la dirección 0xABCD123. Leelo ahí*.
+
+Video que usé parcialmente para resolver ejercicio: https://www.youtube.com/watch?v=m7E9piHcfr4
+Otra fuente: https://man7.org/tlpi/code/online/dist/mmap/mmcopy.c.html
