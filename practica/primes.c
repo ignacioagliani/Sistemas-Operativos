@@ -1,12 +1,11 @@
-#define _DEFAULT_SOURCE
-#define ERR_CANT_ARGUMENTOS "Error: cantidad de argumentos inválida!\n"
-#define MSG_ERR_CREAR_PIPE "Error: no se creó pipe\n"
-#define MSG_ERR_FORK "Error en la invocacion a fork()\n"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#define ERR_CANT_ARGUMENTOS "Error: cantidad de argumentos inválida!\n"
+#define ERR_CREAR_PIPE "Error: no se creó pipe\n"
+#define ERR_FORK "Error en la invocacion a fork()\n"
 
 void
 filtro(int fd)
@@ -23,19 +22,19 @@ filtro(int fd)
 	int fd2[2];
 
 	if (pipe(fd2) == -1) {
-		fprintf(stderr, MSG_ERR_CREAR_PIPE);
+		fprintf(stderr, ERR_CREAR_PIPE);
 		return;
 	}
 
 	pid_t pid = fork();
 
-	if (pid == -1) {
-		fprintf(stderr, MSG_ERR_FORK);
+	if (pid < 0) {
+		fprintf(stderr, ERR_FORK);
 		return;
 	} else if (pid == 0) {
 		// Hijo
 		close(fd2[1]);
-
+		close(fd);
 		filtro(fd2[0]);
 	} else {
 		// Padre
@@ -70,14 +69,14 @@ main(int argc, char *argv[])
 	int fd[2];
 
 	if (pipe(fd) == -1) {
-		fprintf(stderr, MSG_ERR_CREAR_PIPE);
+		fprintf(stderr, ERR_CREAR_PIPE);
 		return 1;
 	}
 
 	pid_t pid = fork();
 
-	if (pid == -1) {
-		fprintf(stderr, MSG_ERR_FORK);
+	if (pid < 0) {
+		fprintf(stderr, ERR_FORK);
 		return 1;
 	} else if (pid == 0) {
 		// Hijo

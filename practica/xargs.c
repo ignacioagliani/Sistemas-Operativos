@@ -1,7 +1,4 @@
 #define _DEFAULT_SOURCE
-#define NARGS 4
-#define ERR_CNT_ARGUMENTOS "ERROR: se esperan dos argumentos\n"
-#define ERR_FORK "Error al ejeutar fork\n"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,13 +7,21 @@
 #include <stdbool.h>
 #include <string.h>
 
-void liberar_memoria(char *linea[]) {
+#define NARGS 4
+#define ERR_CNT_ARGUMENTOS "ERROR: se esperan dos argumentos\n"
+#define ERR_FORK "Error al ejeutar fork\n"
+
+void
+liberar_memoria(char *linea[])
+{
 	for (int i = 1; i < NARGS + 1; i++) {
 		free(linea[i]);
 	}
 }
 
-bool xargs(char *argv[]) {
+bool
+xargs(char *argv[])
+{
 	char *linea[NARGS + 2];
 	linea[0] = argv[1];
 	bool termino_leer = false;
@@ -30,7 +35,8 @@ bool xargs(char *argv[]) {
 		ssize_t chars_leidos;
 		size_t size = 0;
 
-		while ((i <= NARGS) && (chars_leidos = getline(&linea[i], &size, stdin)) != -1) {
+		while ((i <= NARGS) &&
+		       (chars_leidos = getline(&linea[i], &size, stdin)) != -1) {
 			linea[i][strlen(linea[i]) - 1] = '\0';
 			i++;
 		}
@@ -54,7 +60,7 @@ bool xargs(char *argv[]) {
 			return false;
 		} else if (pid == 0) {
 			execvp(argv[1], linea);
-			exit(0);
+			exit(1);
 		} else {
 			wait((int *) 0);
 			liberar_memoria(linea);
@@ -70,6 +76,6 @@ main(int argc, char *argv[])
 		fprintf(stderr, ERR_CNT_ARGUMENTOS);
 		return 1;
 	}
-	
-	return (xargs(argv)) ? 0: 1;
+
+	return (xargs(argv)) ? 0 : 1;
 }

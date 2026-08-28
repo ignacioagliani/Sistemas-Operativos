@@ -1,18 +1,18 @@
 #define _POSIX_C_SOURCE 200809L
 #define _GNU_SOURCE
 
-#define ERR_CANT_ARGUMENTOS "Error! Cantidad de Argumentos Invalida\n"
-#define ERR_FLAG_INVALIDA "Error! La Flag no es Valida\n"
-#define ERR_ABRIR_DIRECTORIO "Error! No se pudo abrir directorio\n"
-#define ERR_FD "Error! No se pudo obtener fd\n"
-#define FLAG_ESPERADA "-i"  // No distingue mayusculas
-
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
+
+#define ERR_CANT_ARGUMENTOS "Error! Cantidad de Argumentos Invalida\n"
+#define ERR_FLAG_INVALIDA "Error! La Flag no es Valida\n"
+#define ERR_ABRIR_DIRECTORIO "Error! No se pudo abrir directorio\n"
+#define ERR_FD "Error! No se pudo obtener fd\n"
+#define FLAG_ESPERADA "-i"
 
 void
 find(char *ruta_acumulada,
@@ -38,7 +38,8 @@ find(char *ruta_acumulada,
 			printf("%s\n", nueva_ruta + 1);
 		}
 
-		if (archivo->d_type == DT_DIR && strcmp(archivo->d_name, ".") != 0 &&
+		if (archivo->d_type == DT_DIR &&
+		    strcmp(archivo->d_name, ".") != 0 &&
 		    strcmp(archivo->d_name, "..") != 0) {
 			int fd_padre = dirfd(dir_actual);
 			if (fd_padre < 0) {
@@ -83,7 +84,6 @@ main(int argc, char *argv[])
 			return 1;
 		}
 		find(buffer, dir_actual, argv[2], strcasestr);
-		// char* strstr(const char *cadena, const char *subcadena)
 	} else {
 		fprintf(stderr, ERR_CANT_ARGUMENTOS);
 		return 1;
